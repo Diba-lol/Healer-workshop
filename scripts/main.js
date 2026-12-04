@@ -2,9 +2,12 @@
    HEALER WORKSHOP — COMPLETE INTERACTIONS & AUDIENCE SYNC
    ======================================================== */
 
+const REGISTER_ENDPOINT =
+  "https://script.google.com/macros/s/AKfycbyLafruO_8zEYpjBYTjh5jnh5XKXZPptM47FQ49ivDBRiw-9wT21paNbZ0qvZ61Xn8x/exec";
+
 document.addEventListener("DOMContentLoaded", () => {
   const params = new URLSearchParams(window.location.search);
-  const audienceKey = (params.get("audience") || "students").toLowerCase();
+  const audienceKey = (params.get("audience") || "students").toLowerCase().trim();
 
   const store =
     typeof AUDIENCES_DATA !== "undefined"
@@ -14,6 +17,21 @@ document.addEventListener("DOMContentLoaded", () => {
         : null;
 
   const audience = store ? store[audienceKey] || store.students || null : null;
+
+  /* ------------------------------------------------------
+     0. SYNC WORKSHOP DATE, TIME, DURATION & MODE
+     ------------------------------------------------------ */
+  if (typeof WORKSHOP_CONFIG !== "undefined") {
+    const dateEl = document.getElementById("workshopDate");
+    const timeEl = document.getElementById("workshopTime");
+    const durationEl = document.getElementById("workshopDuration");
+    const modeEl = document.getElementById("workshopMode");
+
+    if (dateEl && WORKSHOP_CONFIG.date) dateEl.textContent = WORKSHOP_CONFIG.date;
+    if (timeEl && WORKSHOP_CONFIG.time) timeEl.textContent = WORKSHOP_CONFIG.time;
+    if (durationEl && WORKSHOP_CONFIG.duration) durationEl.textContent = WORKSHOP_CONFIG.duration;
+    if (modeEl && WORKSHOP_CONFIG.mode) modeEl.textContent = WORKSHOP_CONFIG.mode;
+  }
 
   /* ------------------------------------------------------
      1. SCROLL PROGRESS & REVEAL ANIMATIONS
@@ -77,14 +95,16 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   /* ------------------------------------------------------
-      3. ENTRY PAGE (index.html) PATH SELECTION
-      ------------------------------------------------------ */
+     3. ENTRY PAGE (index.html) PATH SELECTION
+     ------------------------------------------------------ */
   const cards = Array.from(document.querySelectorAll(".identity-card"));
   const nextPathBtn =
+    document.getElementById("continuePathBtn") ||
     document.getElementById("discoverPathBtn") ||
     document.querySelector(".entry-cta-wrap .btn-primary") ||
     document.querySelector(".entry-cta-wrap button");
-  const hintEl = document.getElementById("selectionHint") || document.querySelector(".selection-hint");
+  const hintEl =
+    document.getElementById("selectionHint") || document.querySelector(".selection-hint");
 
   if (cards.length > 0) {
     let chosen = "";
@@ -148,22 +168,39 @@ document.addEventListener("DOMContentLoaded", () => {
   /* ------------------------------------------------------
      4. AUDIENCE CONTENT HYDRATION (KEEPS ALL SECTIONS & IMAGES)
      ------------------------------------------------------ */
-  if (audience) {
+  if (audience && document.body.dataset.page === "workshop") {
+    if (audience.pageTitle) document.title = audience.pageTitle;
+
     const heroTitle = document.querySelector(".hero-title");
     const heroSub = document.querySelector(".hero-subtitle");
     const editionPill = document.querySelector(".edition-pill");
+    const heroCtaBtn = document.querySelector(".hero-actions .btn-primary");
 
+    const badgeText = audience.heroBadge || audience.badge;
+    if (typeof badgeText === "string" && badgeText.trim() && editionPill) {
+      editionPill.innerHTML = `<span class="live-dot"></span>${badgeText}`;
+    }
     if (typeof audience.heroTitle === "string" && audience.heroTitle.trim() && heroTitle) {
       heroTitle.innerHTML = audience.heroTitle;
     }
     if (typeof audience.heroSubtitle === "string" && audience.heroSubtitle.trim() && heroSub) {
       heroSub.textContent = audience.heroSubtitle;
     }
-    if (typeof audience.badge === "string" && audience.badge.trim() && editionPill) {
-      editionPill.innerHTML = `<span class="live-dot"></span>${audience.badge}`;
+    if (typeof audience.heroCta === "string" && audience.heroCta.trim() && heroCtaBtn) {
+      heroCtaBtn.textContent = audience.heroCta;
     }
 
-    // Update only text inside existing discovery cards so <img> elements remain in place
+    const painList = document.querySelector(".pain-points-list");
+    const painClosing = document.querySelector(".pain-closing");
+    if (painList && Array.isArray(audience.painPoints) && audience.painPoints.length > 0) {
+      painList.innerHTML = audience.painPoints
+        .map((pt) => `<li><span class="pain-check">✦</span><span>${pt}</span></li>`)
+        .join("");
+    }
+    if (painClosing && audience.painClosing) {
+      painClosing.textContent = audience.painClosing;
+    }
+
     const discoveryCards = document.querySelectorAll("#discoveriesGrid .art-card");
     if (Array.isArray(audience.discoveries) && discoveryCards.length > 0) {
       audience.discoveries.slice(0, discoveryCards.length).forEach((item, idx) => {
@@ -179,15 +216,51 @@ document.addEventListener("DOMContentLoaded", () => {
         if (descEl && (item.desc || item.description)) {
           descEl.textContent = item.desc || item.description;
         }
-        if (imgEl) {
-          const fallbackImg = `assets/discovery-${idx + 1}.png`;
-          const targetImg = item.img || item.image || fallbackImg;
-          if (!imgEl.getAttribute("src")) {
-            imgEl.setAttribute("src", targetImg);
-          }
+        if (imgEl && !imgEl.getAttribute("src")) {
+          imgEl.setAttribute("src", item.img || item.image || `assets/discovery-${idx + 1}.png`);
         }
       });
     }
+
+    const outcomesTitle = document.querySelector(".outcomes-box .section-title");
+    const outcomesList = document.querySelector(".outcomes-list");
+    const outcomesNote = document.querySelector(".outcomes-note");
+    const differentPara = document.querySelector(".different-box > div:first-child p");
+    const whoPara = document.querySelector(".who-box p");
+
+    if (outcomesTitle && audience.outcomesHeading) outcomesTitle.textContent = audience.outcomesHeading;
+    if (outcomesList && Array.isArray(audience.outcomes) && audience.outcomes.length > 0) {
+      outcomesList.innerHTML = audience.outcomes
+        .map((item) => `<li><span class="outcome-dot">✓</span><span>${item}</span></li>`)
+        .join("");
+    }
+    if (outcomesNote && audience.outcomesNote) outcomesNote.textContent = audience.outcomesNote;
+    if (differentPara && audience.differentText) differentPara.textContent = audience.differentText;
+    if (whoPara && audience.whoShouldAttend) whoPara.textContent = audience.whoShouldAttend;
+
+    const faqList = document.querySelector(".faq-list");
+    if (faqList && Array.isArray(audience.faqs) && audience.faqs.length > 0) {
+      faqList.innerHTML = audience.faqs
+        .map(
+          (faq) => `
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>${faq.q}</span>
+              <span class="faq-plus">+</span>
+            </button>
+            <div class="faq-body">
+              <div class="faq-body-inner">${faq.a}</div>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    const finalHeading = document.querySelector(".final-cta-banner h2");
+    const finalSub = document.querySelector(".final-cta-banner p");
+    if (finalHeading && audience.finalHeading) finalHeading.textContent = audience.finalHeading;
+    if (finalSub && audience.finalSub) finalSub.textContent = audience.finalSub;
   }
 
   /* ------------------------------------------------------
@@ -228,9 +301,10 @@ document.addEventListener("DOMContentLoaded", () => {
     currentDayIdx = safeIdx;
     const d = daysList[safeIdx] || defaultDays[safeIdx];
     const num = d.day || safeIdx + 1;
+    const tagText = d.phase || d.tag;
 
     if (stageBadge) stageBadge.textContent = `DAY ${String(num).padStart(2, "0")} OF 10`;
-    if (stageTag && d.tag) stageTag.textContent = d.tag;
+    if (stageTag && tagText) stageTag.textContent = tagText;
     if (stageTitle && d.title) stageTitle.textContent = d.title;
     if (stageDesc && d.desc) stageDesc.textContent = d.desc;
     if (stageFill) stageFill.style.width = `${((safeIdx + 1) / daysList.length) * 100}%`;
@@ -288,89 +362,238 @@ document.addEventListener("DOMContentLoaded", () => {
   /* ------------------------------------------------------
      7. REGISTRATION MODAL (SAVES TO GOOGLE SHEETS)
      ------------------------------------------------------ */
-  const REGISTER_ENDPOINT =
-    "https://script.google.com/macros/s/AKfycbyLafruO_8zEYpjBYTjh5jnh5XKXZPptM47FQ49ivDBRiw-9wT21paNbZ0qvZ61Xn8x/exec";
+  const registerModal = document.getElementById("registerModal");
+  const registerForm = document.getElementById("registerForm");
+  const registerSuccess = document.getElementById("registerSuccess");
+  const resetRegisterBtn = document.getElementById("resetRegisterBtn");
+  const openModalBtns = document.querySelectorAll(".open-modal-btn");
+  const closeModalBtns = document.querySelectorAll(
+    "#closeModalBtn, .modal-close, .close-modal-btn, #closeRegisterModal"
+  );
 
-  const modal = document.getElementById("registerModal");
-  const closeBtn = document.getElementById("closeModalBtn");
-  const form = document.getElementById("registerForm");
-  const successBox = document.getElementById("registerSuccess");
-  const resetBtn = document.getElementById("resetRegisterBtn");
+  let resetTimer = null;
 
-  const openRegModal = () => {
-    if (!modal) return;
-    modal.classList.add("is-open");
-    modal.setAttribute("aria-hidden", "false");
+  const resetModalState = () => {
+    if (registerForm) {
+      registerForm.reset();
+      registerForm.hidden = false;
+      registerForm.style.display = "";
+    }
+    if (registerSuccess) {
+      registerSuccess.hidden = true;
+      registerSuccess.style.display = "none";
+    }
+  };
+
+  const openRegisterModal = () => {
+    if (!registerModal) return;
+    if (resetTimer) {
+      clearTimeout(resetTimer);
+      resetTimer = null;
+    }
+    registerModal.classList.add("is-open");
+    registerModal.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
   };
 
-  const closeRegModal = () => {
-    if (!modal) return;
-    modal.classList.remove("is-open");
-    modal.setAttribute("aria-hidden", "true");
+  const closeRegisterModal = () => {
+    if (!registerModal) return;
+    registerModal.classList.remove("is-open");
+    registerModal.setAttribute("aria-hidden", "true");
     document.body.style.overflow = "";
+
+    resetTimer = setTimeout(resetModalState, 220);
   };
 
-  document.querySelectorAll(".open-modal-btn").forEach((btn) => {
+  openModalBtns.forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.preventDefault();
-      openRegModal();
+      openRegisterModal();
     });
   });
 
-  closeBtn?.addEventListener("click", closeRegModal);
-  modal?.addEventListener("click", (e) => {
-    if (e.target === modal) closeRegModal();
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && modal?.classList.contains("is-open")) closeRegModal();
+  closeModalBtns.forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      closeRegisterModal();
+    });
   });
 
-  form?.addEventListener("submit", async (e) => {
+  resetRegisterBtn?.addEventListener("click", (e) => {
     e.preventDefault();
+    resetModalState();
+  });
 
-    const submitBtn = form.querySelector('button[type="submit"]');
-    const formData = new FormData(form);
-    const payload = {
-      name: (formData.get("name") || "").toString().trim(),
-      email: (formData.get("email") || "").toString().trim(),
-      phone: (formData.get("phone") || "").toString().trim(),
-      audience: audienceKey,
-      pageUrl: window.location.href
+  registerModal?.addEventListener("click", (e) => {
+    if (e.target === registerModal) {
+      closeRegisterModal();
+    }
+  });
+
+  if (registerForm) {
+    registerForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const submitBtn = registerForm.querySelector('button[type="submit"]');
+      const originalBtnText = submitBtn ? submitBtn.textContent : "Confirm Free Seat";
+
+      const nameInput = registerForm.querySelector('[name="name"]');
+      const emailInput = registerForm.querySelector('[name="email"]');
+      const phoneInput = registerForm.querySelector('[name="phone"]');
+
+      const payload = {
+        name: nameInput ? nameInput.value.trim() : "",
+        email: emailInput ? emailInput.value.trim() : "",
+        phone: phoneInput ? phoneInput.value.trim() : "",
+        audience: audienceKey,
+        pageUrl: window.location.href,
+      };
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Reserving...";
+      }
+
+      try {
+        await fetch(REGISTER_ENDPOINT, {
+          method: "POST",
+          mode: "no-cors",
+          headers: {
+            "Content-Type": "text/plain;charset=utf-8",
+          },
+          body: JSON.stringify(payload),
+        });
+
+        registerForm.hidden = true;
+        registerForm.style.display = "none";
+        if (registerSuccess) {
+          registerSuccess.hidden = false;
+          registerSuccess.style.display = "block";
+        }
+      } catch (err) {
+        console.error("Registration submission failed:", err);
+        alert("Unable to submit right now. Please check your connection and try again.");
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalBtnText;
+        }
+      }
+    });
+  }
+
+  /* ------------------------------------------------------
+     8. STORY CARDS — CINEMA VIDEO LIGHTBOX PLAYER
+     ------------------------------------------------------ */
+  const videoModal = document.getElementById("videoModal");
+  const videoModalPlayer = document.getElementById("videoModalPlayer");
+  const videoModalTitle = document.getElementById("videoModalTitle");
+  const videoModalSub = document.getElementById("videoModalSub");
+  const closeVideoModalBtn = document.getElementById("closeVideoModal");
+  const storyCards = document.querySelectorAll(".story-card");
+
+  const openVideoModal = (src, title, sub) => {
+    if (!videoModal || !videoModalPlayer || !src) return;
+
+    if (videoModalTitle) videoModalTitle.textContent = title || "Transformation Story";
+    if (videoModalSub) videoModalSub.textContent = sub || "";
+
+    videoModalPlayer.pause();
+    videoModalPlayer.src = src;
+    videoModalPlayer.load();
+
+    videoModal.classList.add("is-open");
+    videoModal.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+
+    videoModalPlayer.play().catch((err) => {
+      console.error("Video playback failed:", err);
+    });
+  };
+
+  const closeVideoModal = () => {
+    if (!videoModal || !videoModalPlayer) return;
+
+    videoModalPlayer.pause();
+    videoModalPlayer.removeAttribute("src");
+    videoModalPlayer.load();
+
+    videoModal.classList.remove("is-open");
+    videoModal.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
+  };
+
+  storyCards.forEach((card) => {
+    card.addEventListener("click", () => {
+      const previewVideo = card.querySelector(".story-preview-video");
+      const previewSrc = previewVideo?.getAttribute("src") || "";
+      // Use the exact working video from the card preview, stripped of #t=...
+      const cleanSrc = previewSrc ? previewSrc.split("#")[0] : card.dataset.videoSrc;
+
+      const title =
+        card.dataset.videoTitle ||
+        card.querySelector(".story-card-overlay strong")?.textContent?.trim() ||
+        "Transformation Story";
+      const sub =
+        card.dataset.videoSub ||
+        card.querySelector(".story-card-overlay span")?.textContent?.trim() ||
+        "";
+
+      openVideoModal(cleanSrc, title, sub);
+    });
+  });
+
+  closeVideoModalBtn?.addEventListener("click", closeVideoModal);
+
+  videoModal?.addEventListener("click", (e) => {
+    if (e.target === videoModal) {
+      closeVideoModal();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (videoModal?.classList.contains("is-open")) {
+        closeVideoModal();
+      } else if (registerModal?.classList.contains("is-open")) {
+        closeRegisterModal();
+      }
+    }
+  });
+
+  /* ------------------------------------------------------
+     9. STORY SLIDER CONTROLS (ARROWS ONLY)
+     ------------------------------------------------------ */
+  const track = document.getElementById("testimonialsTrack");
+  const prevTestimonialBtn = document.getElementById("prevTestimonialBtn");
+  const nextTestimonialBtn = document.getElementById("nextTestimonialBtn");
+
+  if (track) {
+    const slideCards = Array.from(track.querySelectorAll(".story-card"));
+
+    const getStepWidth = () => {
+      if (slideCards.length === 0) return 280;
+      const style = window.getComputedStyle(track);
+      const gap = parseFloat(style.columnGap || style.gap) || 20;
+      return slideCards[0].getBoundingClientRect().width + gap;
     };
 
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Reserving Seat...";
-    }
+    const syncSliderUI = () => {
+      const maxScroll = track.scrollWidth - track.clientWidth;
+      if (prevTestimonialBtn) prevTestimonialBtn.disabled = track.scrollLeft <= 4;
+      if (nextTestimonialBtn) nextTestimonialBtn.disabled = track.scrollLeft >= maxScroll - 4;
+    };
 
-    try {
-      await fetch(REGISTER_ENDPOINT, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      });
+    prevTestimonialBtn?.addEventListener("click", () => {
+      track.scrollBy({ left: -getStepWidth(), behavior: "smooth" });
+    });
 
-      if (successBox) {
-        form.hidden = true;
-        successBox.hidden = false;
-      }
-    } catch (err) {
-      alert("Could not submit right now. Please try again in a moment.");
-    } finally {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Confirm Free Seat";
-      }
-    }
-  });
+    nextTestimonialBtn?.addEventListener("click", () => {
+      track.scrollBy({ left: getStepWidth(), behavior: "smooth" });
+    });
 
-  resetBtn?.addEventListener("click", () => {
-    if (form && successBox) {
-      form.reset();
-      successBox.hidden = true;
-      form.hidden = false;
-    }
-  });
+    track.addEventListener("scroll", syncSliderUI, { passive: true });
+    window.addEventListener("resize", syncSliderUI);
+    syncSliderUI();
+  }
 });
