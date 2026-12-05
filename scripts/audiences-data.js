@@ -3,10 +3,11 @@
 // ========================================================
 
 const WORKSHOP_CONFIG = {
-  date: "Sunday, 30 Nov 2026",   // Edit before launch
-  time: "11:00 AM IST",          // Edit before launch
-  duration: "90 Minutes",        // Edit before launch
-  mode: "Online"
+  date: "Sunday, 20 Dec 2026",
+  time: "4:00 PM IST",
+  duration: "90 Minutes",
+  mode: "Online",
+  whatsappGroupUrl: "https://chat.whatsapp.com/C4331IhX8kD7Irqgklm6zn?s=cl&p=i&iam=2"
 };
 
 const STANDARD_10_DAYS = [

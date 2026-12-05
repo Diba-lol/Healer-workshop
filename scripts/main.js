@@ -19,18 +19,22 @@ document.addEventListener("DOMContentLoaded", () => {
   const audience = store ? store[audienceKey] || store.students || null : null;
 
   /* ------------------------------------------------------
-     0. SYNC WORKSHOP DATE, TIME, DURATION & MODE
+     0. SYNC WORKSHOP DATE, TIME, DURATION, MODE & WHATSAPP
      ------------------------------------------------------ */
   if (typeof WORKSHOP_CONFIG !== "undefined") {
     const dateEl = document.getElementById("workshopDate");
     const timeEl = document.getElementById("workshopTime");
     const durationEl = document.getElementById("workshopDuration");
     const modeEl = document.getElementById("workshopMode");
+    const whatsappBtn = document.getElementById("whatsappJoinBtn");
 
     if (dateEl && WORKSHOP_CONFIG.date) dateEl.textContent = WORKSHOP_CONFIG.date;
     if (timeEl && WORKSHOP_CONFIG.time) timeEl.textContent = WORKSHOP_CONFIG.time;
     if (durationEl && WORKSHOP_CONFIG.duration) durationEl.textContent = WORKSHOP_CONFIG.duration;
     if (modeEl && WORKSHOP_CONFIG.mode) modeEl.textContent = WORKSHOP_CONFIG.mode;
+    if (whatsappBtn && WORKSHOP_CONFIG.whatsappGroupUrl) {
+      whatsappBtn.href = WORKSHOP_CONFIG.whatsappGroupUrl.trim();
+    }
   }
 
   /* ------------------------------------------------------
@@ -190,6 +194,7 @@ document.addEventListener("DOMContentLoaded", () => {
       heroCtaBtn.textContent = audience.heroCta;
     }
 
+    // Pain points
     const painList = document.querySelector(".pain-points-list");
     const painClosing = document.querySelector(".pain-closing");
     if (painList && Array.isArray(audience.painPoints) && audience.painPoints.length > 0) {
@@ -201,6 +206,7 @@ document.addEventListener("DOMContentLoaded", () => {
       painClosing.textContent = audience.painClosing;
     }
 
+    // Update text inside existing discovery cards without replacing <img> elements
     const discoveryCards = document.querySelectorAll("#discoveriesGrid .art-card");
     if (Array.isArray(audience.discoveries) && discoveryCards.length > 0) {
       audience.discoveries.slice(0, discoveryCards.length).forEach((item, idx) => {
@@ -222,6 +228,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
+    // Outcomes & Why Different
     const outcomesTitle = document.querySelector(".outcomes-box .section-title");
     const outcomesList = document.querySelector(".outcomes-list");
     const outcomesNote = document.querySelector(".outcomes-note");
@@ -238,6 +245,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (differentPara && audience.differentText) differentPara.textContent = audience.differentText;
     if (whoPara && audience.whoShouldAttend) whoPara.textContent = audience.whoShouldAttend;
 
+    // FAQs
     const faqList = document.querySelector(".faq-list");
     if (faqList && Array.isArray(audience.faqs) && audience.faqs.length > 0) {
       faqList.innerHTML = audience.faqs
@@ -257,6 +265,7 @@ document.addEventListener("DOMContentLoaded", () => {
         .join("");
     }
 
+    // Final CTA Banner
     const finalHeading = document.querySelector(".final-cta-banner h2");
     const finalSub = document.querySelector(".final-cta-banner p");
     if (finalHeading && audience.finalHeading) finalHeading.textContent = audience.finalHeading;
@@ -360,7 +369,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   /* ------------------------------------------------------
-     7. REGISTRATION MODAL (SAVES TO GOOGLE SHEETS)
+     7. REGISTRATION MODAL (GOOGLE SHEETS + WHATSAPP REDIRECT)
      ------------------------------------------------------ */
   const registerModal = document.getElementById("registerModal");
   const registerForm = document.getElementById("registerForm");
@@ -372,8 +381,13 @@ document.addEventListener("DOMContentLoaded", () => {
   );
 
   let resetTimer = null;
+  let redirectTimer = null;
 
   const resetModalState = () => {
+    if (redirectTimer) {
+      clearTimeout(redirectTimer);
+      redirectTimer = null;
+    }
     if (registerForm) {
       registerForm.reset();
       registerForm.hidden = false;
@@ -398,6 +412,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const closeRegisterModal = () => {
     if (!registerModal) return;
+    if (redirectTimer) {
+      clearTimeout(redirectTimer);
+      redirectTimer = null;
+    }
     registerModal.classList.remove("is-open");
     registerModal.setAttribute("aria-hidden", "true");
     document.body.style.overflow = "";
@@ -449,6 +467,11 @@ document.addEventListener("DOMContentLoaded", () => {
         pageUrl: window.location.href,
       };
 
+      const whatsappUrl =
+        typeof WORKSHOP_CONFIG !== "undefined" && WORKSHOP_CONFIG.whatsappGroupUrl
+          ? WORKSHOP_CONFIG.whatsappGroupUrl.trim()
+          : "";
+
       if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.textContent = "Reserving...";
@@ -469,6 +492,17 @@ document.addEventListener("DOMContentLoaded", () => {
         if (registerSuccess) {
           registerSuccess.hidden = false;
           registerSuccess.style.display = "block";
+        }
+
+        const whatsappBtn = document.getElementById("whatsappJoinBtn");
+        if (whatsappBtn && whatsappUrl) {
+          whatsappBtn.href = whatsappUrl;
+        }
+
+        if (whatsappUrl) {
+          redirectTimer = setTimeout(() => {
+            window.location.href = whatsappUrl;
+          }, 1500);
         }
       } catch (err) {
         console.error("Registration submission failed:", err);
@@ -527,7 +561,7 @@ document.addEventListener("DOMContentLoaded", () => {
     card.addEventListener("click", () => {
       const previewVideo = card.querySelector(".story-preview-video");
       const previewSrc = previewVideo?.getAttribute("src") || "";
-      // Use the exact working video from the card preview, stripped of #t=...
+      // Always pull the exact working video source from the preview card (stripped of #t=...)
       const cleanSrc = previewSrc ? previewSrc.split("#")[0] : card.dataset.videoSrc;
 
       const title =
